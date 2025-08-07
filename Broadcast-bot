@@ -1,0 +1,58 @@
+import json
+import logging
+from telegram import Update
+from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+
+TOKEN = "8421025613:AAFg5Uc6HlITiMAxjRdHnrwaV9S6NpppKFY"
+ADMIN_ID = 2066876923
+
+logging.basicConfig(level=logging.INFO)
+
+USERS_FILE = 'users.json'
+
+def load_users():
+    try:
+        with open(USERS_FILE, 'r') as f:
+            return json.load(f)
+    except:
+        return []
+
+def save_user(user_id):
+    users = load_users()
+    if user_id not in users:
+        users.append(user_id)
+        with open(USERS_FILE, 'w') as f:
+            json.dump(users, f)
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.effective_user.id
+    save_user(user_id)
+    await update.message.reply_text("✅ You have subscribed to broadcast messages!")
+
+async def broadcast(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("❌ You are not authorized to send broadcasts.")
+        return
+
+    msg = " ".join(context.args)
+    if not msg:
+        await update.message.reply_text("📩 Please send a message to broadcast.")
+        return
+
+    users = load_users()
+    for user in users:
+        try:
+            await context.bot.send_message(chat_id=user, text=msg)
+        except Exception as e:
+            print(f"❌ Failed to send message to {user}: {e}")
+
+    await update.message.reply_text("✅ Broadcast sent.")
+
+def main():
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("broadcast", broadcast))
+    app.run_polling()
+
+if __name__ == '__main__':
+    main()
